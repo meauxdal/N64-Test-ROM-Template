@@ -1,0 +1,41 @@
+name: Build N64 ROM
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/dragonminded/libdragon:latest
+
+    env:
+      N64_INST: /n64_toolchain
+      # Pin to a known-good libdragon commit. Update deliberately.
+      LIBDRAGON_COMMIT: 7fee7254ef6b673a56c4bf6cc796fbb760173ab1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache libdragon build
+        id: cache-libdragon
+        uses: actions/cache@v4
+        with:
+          path: /n64_toolchain
+          key: libdragon-${{ env.LIBDRAGON_COMMIT }}
+
+      - name: Build libdragon
+        if: steps.cache-libdragon.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/DragonMinded/libdragon.git /tmp/libdragon
+          cd /tmp/libdragon
+          git checkout $LIBDRAGON_COMMIT
+          ./build.sh $N64_INST
+
+      - name: Build ROM
+        run: make all
+
+      - name: Upload ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: n64-rom
+          path: n64_test.z64
